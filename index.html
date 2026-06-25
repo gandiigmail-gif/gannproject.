@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Play Games Camera</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#0f172a;color:#fff;overflow:hidden}
+#startScreen,#cameraScreen{width:100vw;height:100vh;display:flex;justify-content:center;align-items:center}
+#startScreen{flex-direction:column;position:relative}
+.play-btn{padding:18px 50px;border:none;border-radius:18px;background:#2563eb;color:#fff;font-size:28px;font-weight:bold}
+.menu-btn{position:absolute;left:20px;top:20px;font-size:32px;cursor:pointer}
+.guide-text{position:absolute;left:65px;top:28px;font-size:14px}
+#cameraScreen{display:none;flex-direction:column;gap:12px;padding:12px}
+.camera-wrapper{width:100%;max-width:700px;height:75vh;border-radius:20px;overflow:hidden;background:#000}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);transition:.3s}
+.blur{filter:blur(12px)}
+.audio-box{width:100%;max-width:700px;background:#1e293b;padding:12px;border-radius:16px;display:flex;gap:10px}
+.audio-box input{flex:1}
+.audio-box button{padding:10px 18px;border:none;border-radius:10px;background:#2563eb;color:#fff}
+.popup-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);justify-content:center;align-items:center}
+.popup-box{background:#1e293b;width:90%;max-width:420px;padding:22px;border-radius:18px;position:relative;line-height:1.6}
+.close-popup{position:absolute;right:10px;top:10px;border:none;border-radius:50%;width:32px;height:32px;background:#ef4444;color:#fff}
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <div class="menu-btn" id="openGuide">☰</div>
+  <div class="guide-text">Cara Menggunakan Fitur</div>
+  <button class="play-btn" id="playGameBtn">PLAY GAMES</button>
+</div>
+
+<div id="cameraScreen">
+  <div class="camera-wrapper">
+    <video id="video" autoplay playsinline muted></video>
+  </div>
+  <div class="audio-box">
+    <input type="file" id="audioInput" accept="audio/*">
+    <button id="playAudio">▶ Play</button>
+  </div>
+</div>
+
+<div class="popup-overlay" id="popupGuide">
+  <div class="popup-box">
+    <button class="close-popup" id="closeGuide">✕</button>
+    <h2>Cara Pemakaian</h2>
+    <p>Untuk menggunakan fitur website tersebut penguna harus ada didepan kamera agar sensor bisa digunakan, sensor bisa digunakan pada saat kamera posisi potret dan tidak bisa landscape,</p>
+    <p>Gunakan pose tangan seperti ini ✌🏻 agar sensor bisa aktif, posisikan kamera sesuai keinginan kalian usahakan tidak ada background belakang yang terlalu banyak warna/ramai agar sensor bisa aktif dan juga sesuaikan dengan nada lagunya, kalian bisa masukan lagu yang kalian inginkan.</p>
+    <p>Terimakasih.</p>
+    <br>
+    <small>create : by Gandii<br><br>inspirasi by : Ig : claratwork</small>
+  </div>
+</div>
+
+<audio id="audioPlayer"></audio>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+<script>
+const startScreen=document.getElementById('startScreen');
+const cameraScreen=document.getElementById('cameraScreen');
+const playBtn=document.getElementById('playGameBtn');
+const video=document.getElementById('video');
+const audioInput=document.getElementById('audioInput');
+const audioPlayer=document.getElementById('audioPlayer');
+const playAudio=document.getElementById('playAudio');
+
+document.getElementById('openGuide').onclick=()=>popupGuide.style.display='flex';
+document.getElementById('closeGuide').onclick=()=>popupGuide.style.display='none';
+popupGuide.onclick=e=>{if(e.target===popupGuide)popupGuide.style.display='none';};
+
+audioInput.onchange=()=>{
+ if(audioInput.files[0]) audioPlayer.src=URL.createObjectURL(audioInput.files[0]);
+};
+
+playAudio.onclick=()=>{
+ if(!audioPlayer.src) return;
+ if(audioPlayer.paused){audioPlayer.play();playAudio.textContent='⏸ Pause';}
+ else{audioPlayer.pause();playAudio.textContent='▶ Play';}
+};
+
+playBtn.onclick=async()=>{
+ startScreen.style.display='none';
+ cameraScreen.style.display='flex';
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+ video.srcObject=stream;
+
+ const hands=new Hands({
+   locateFile:(file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+ });
+ hands.setOptions({
+   maxNumHands:1,
+   modelComplexity:1,
+   minDetectionConfidence:0.7,
+   minTrackingConfidence:0.7
+ });
+
+ hands.onResults((results)=>{
+   let detected=false;
+   if(results.multiHandLandmarks && results.multiHandLandmarks.length){
+      const lm=results.multiHandLandmarks[0];
+      const indexUp=lm[8].y<lm[6].y;
+      const middleUp=lm[12].y<lm[10].y;
+      const ringDown=lm[16].y>lm[14].y;
+      const pinkyDown=lm[20].y>lm[18].y;
+      detected=indexUp&&middleUp&&ringDown&&pinkyDown;
+   }
+   video.classList.toggle('blur',detected);
+ });
+
+ const camera=new Camera(video,{
+   onFrame:async()=>{await hands.send({image:video});},
+   width:640,height:480
+ });
+ camera.start();
+};
+</script>
+</body>
+</html>
